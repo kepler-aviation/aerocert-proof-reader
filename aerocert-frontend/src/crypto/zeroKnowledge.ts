@@ -99,6 +99,7 @@ export async function deriveMasterKeyFromPassword(
   saltB64: string,
 ): Promise<Uint8Array> {
   const salt = base64ToBytes(saltB64);
+  if (salt.length !== 16) throw new Error('Invalid reading key salt.');
   return deriveMasterKey(password, salt);
 }
 

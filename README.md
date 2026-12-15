@@ -28,7 +28,7 @@ Compare the SHA-256 digest with a **trusted** copy of [SHA256SUMS](SHA256SUMS).
 For this version the expected digest is
 
 ```text
-3b59982f13fec2c445a1ed90ad5c11966852311d69b362318b4fa81c39238620
+a3fcc0887157a327eeca9da0e084c6d9204371b07b85656e7cae7fa3e575046b
 ```
 
 Run `shasum -a 256 -c SHA256SUMS` on macOS, `sha256sum -c SHA256SUMS` on
@@ -52,6 +52,11 @@ its digest again and fails if it differs from the checked-in `SHA256SUMS`.
 The lockfile pins the dependency tree, including separate copies of the
 same hashing library. Use `npm ci` to preserve that layout. The build embeds
 the PDF worker, styles and scripts and needs no environment file.
+
+Keep the [manual verification steps](aerocert-frontend/src/pages/public/content/selfCheck.ts)
+and shared cryptography modules in the source tree. The minifier counts
+characters even in code it later removes. The reader does not ask for a
+password or start the password derivation worker.
 
 ## Host it yourself
 
