@@ -139,6 +139,22 @@ export function Reader() {
   const [error, setError] = useState('');
   const [link, setLink] = useState('');
   const picker = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!window.location.hash.startsWith('#p=')) return;
+    let active = true;
+    setBusy(true);
+    void Promise.resolve().then(() => readProof(readLink(window.location.href)))
+      .then(proof => { if (active) setInput(proof); })
+      .catch(() => { if (active) setError('Cannot read this proof. Ask the issuer for the full link or PDF.'); })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, []);
+  function reset() {
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    setInput(undefined);
+    setTimeout(() => picker.current?.focus());
+  }
+
   async function open(file?: File) {
     if (busy) return;
     if (!file && isProofGroupShortLink(link.trim())) {
@@ -160,7 +176,7 @@ export function Reader() {
   }
   return <>
     <header>AeroCert <span>Independent verification</span></header>
-    {input ? <Results proof={input} reset={() => { setInput(undefined); setTimeout(() => picker.current?.focus()); }} /> : <>
+    {input ? <Results proof={input} reset={reset} /> : <>
       <h1>Proof reader</h1>
       <p>Choose your PDF or paste the full link to see what was certified. You can then check the current status online.</p>
       <section>

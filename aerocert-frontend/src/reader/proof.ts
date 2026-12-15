@@ -22,8 +22,7 @@ export const LINK_LIMIT = 800_000;
 export function readLink(text: string) {
   if (text.length > LINK_LIMIT) throw Error();
   const link = new URL(text.replace(/\s/g, ''));
-  if (!['https:', 'http:'].includes(link.protocol) || link.username || link.password
-    || !/\/verify\/?$/.test(link.pathname)) throw Error();
+  if (!['https:', 'http:'].includes(link.protocol) || link.username || link.password) throw Error();
   const fragment = decodeURIComponent(link.hash);
   if (!/^#p=[A-Za-z0-9+/]+={0,2}$/.test(fragment)) throw Error();
   const decoded = decodeFragmentPayload(fragment);

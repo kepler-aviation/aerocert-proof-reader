@@ -3,4 +3,11 @@ import 'core-js/modules/es.json.parse.js';
 import { createRoot } from 'react-dom/client';
 import { Reader } from './Reader';
 
-createRoot(document.getElementById('reader')!).render(<Reader />);
+const root = createRoot(document.getElementById('reader')!);
+let scan = 0;
+function openReader() {
+  root.render(<Reader key={++scan} />);
+}
+
+openReader();
+window.addEventListener('hashchange', openReader);
