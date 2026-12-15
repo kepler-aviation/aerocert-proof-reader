@@ -95,14 +95,15 @@ function Results({ proof, reset }: { proof: Proof; reset: () => void }) {
           <strong>Not an official certificate</strong> · Issued from a trial space. AeroCert has not verified the company name.
         </p>}
       </div>
-      {!reading && sourcesCheck}
+      {reading && !reading.confirmed && !caution && advice && <p>{advice}</p>}
+      {!reading?.confirmed && sourcesCheck}
       {caution ? advice && <p className="instruction">{advice}</p>
         : <p className="instruction">Accept the document only if it shows exactly these details.</p>}
       <p>The reader checks what was certified. It cannot verify how the PDF looks.</p>
       <dl className="reference">{fields.map(({ label, value }, i) => <div key={i}>
         <dt><bdi>{label}</bdi></dt><dd><bdi>{value}</bdi></dd>
       </div>)}</dl>
-      {!caution && advice && <p>{advice}</p>}
+      {(!reading || reading.confirmed) && !caution && advice && <p>{advice}</p>}
       {proof.supported && proof.unlistedAddress && <p>This proof names an unfamiliar address. The reader uses the trusted list of public records instead.</p>}
       {reading && <div>
         <small>Checked {reading.checkedAt.toLocaleString('en-GB')}</small>
@@ -113,7 +114,7 @@ function Results({ proof, reset }: { proof: Proof; reset: () => void }) {
           </p>)}
         </details>
       </div>}
-      {reading && sourcesCheck}
+      {reading?.confirmed && sourcesCheck}
     </section>
     <section>
       <h2>Issuer check</h2>
