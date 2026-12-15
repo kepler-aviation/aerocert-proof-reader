@@ -1,0 +1,16 @@
+{
+  "network": "fuji",
+  "owner": "0xAC95badbA753ff95f44fB71fC0054b8691D8b387",
+  "deploymentDate": "2026-06-08T18:37:37.546Z",
+  "contracts": {
+    "OrganizationRegistry": {
+      "contractAddress": "0x58191bF9F9D2D7e48A6c96B8E2b78Fa34AFcE542",
+      "transactionHash": "0xb8f95b2275fefb7c1276bbb4d9886c535cc41638678116c6a52489dbd607fff6"
+    },
+    "CertificateRegistryV4": {
+      "contractAddress": "0x666bdfeBD5de370aD2c8feb36B5f47114203DFe8",
+      "transactionHash": "0xeb7856486e570702a01f36a846ee1748891cdf83bb9da848f4845adb4d27e798",
+      "organizationRegistryAddress": "0x58191bF9F9D2D7e48A6c96B8E2b78Fa34AFcE542"
+    }
+  }
+}
