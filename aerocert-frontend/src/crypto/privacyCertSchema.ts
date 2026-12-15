@@ -1,3 +1,5 @@
+import { PROOF_GROUP_DOCUMENT_TYPE } from '../lib/proofGroup';
+
 // ---------------------------------------------------------------------------
 // Privacy zero-knowledge certificate plaintext shape.
 // Keep this validator dependency-free: the public /verify route runs under a
@@ -72,6 +74,11 @@ function addIssue(
   issues.push({ path, message });
 }
 
+// The kits published before 0.10.0 sealed these texts without any limit of their own. Such a proof is
+// read whatever their length, within the limit on the whole content; a new proof keeps the limits.
+type TextLimits = 'reading' | 'issuing';
+const textLimit = (limits: TextLimits, max: number): number => (limits === 'issuing' ? max : Infinity);
+
 function validateStrictKeys(
   value: Record<string, unknown>,
   allowedKeys: Set<string>,
@@ -124,16 +131,17 @@ function validateMetadataPrimitive(
   value: unknown,
   issues: ValidationIssue[],
   path: Array<string | number>,
+  limits: TextLimits,
 ): void {
   if (value === null || typeof value === 'number' || typeof value === 'boolean') return;
   if (typeof value === 'string') {
-    if (value.length > 1000) addIssue(issues, path, 'Expected at most 1000 character(s)');
+    if (value.length > textLimit(limits, 1000)) addIssue(issues, path, 'Expected at most 1000 character(s)');
     return;
   }
   addIssue(issues, path, 'Expected string, number, boolean, or null');
 }
 
-function validateMetadata(value: unknown, issues: ValidationIssue[]): void {
+function validateMetadata(value: unknown, issues: ValidationIssue[], limits: TextLimits): void {
   if (!isRecord(value)) {
     addIssue(issues, ['metadata'], 'Expected object');
     return;
@@ -153,15 +161,15 @@ function validateMetadata(value: unknown, issues: ValidationIssue[]): void {
         addIssue(issues, ['metadata', key], 'Expected at most 100 items');
       }
       metadataValue.forEach((item, index) => {
-        validateMetadataPrimitive(item, issues, ['metadata', key, index]);
+        validateMetadataPrimitive(item, issues, ['metadata', key, index], limits);
       });
     } else {
-      validateMetadataPrimitive(metadataValue, issues, ['metadata', key]);
+      validateMetadataPrimitive(metadataValue, issues, ['metadata', key], limits);
     }
   }
 }
 
-function validateOrganizationProfile(value: unknown, issues: ValidationIssue[]): void {
+function validateOrganizationProfile(value: unknown, issues: ValidationIssue[], limits: TextLimits): void {
   if (!isRecord(value)) {
     addIssue(issues, ['organizationProfile'], 'Expected object');
     return;
@@ -173,33 +181,35 @@ function validateOrganizationProfile(value: unknown, issues: ValidationIssue[]):
     issues,
     ['organizationProfile'],
   );
-  validateString(value.name, issues, ['organizationProfile', 'name'], { min: 1, max: 200 });
+  validateString(value.name, issues, ['organizationProfile', 'name'], { min: 1, max: textLimit(limits, 200) });
   validateOptionalNullableString(
     value.organizationId,
     issues,
     ['organizationProfile', 'organizationId'],
-    { min: 1, max: 200 },
+    { min: 1, max: textLimit(limits, 200) },
   );
   validateOptionalNullableString(
     value.jurisdiction,
     issues,
     ['organizationProfile', 'jurisdiction'],
-    { min: 1, max: 100 },
+    { min: 1, max: textLimit(limits, 100) },
   );
   validateOptionalNullableString(
     value.registrationNumber,
     issues,
     ['organizationProfile', 'registrationNumber'],
-    { min: 1, max: 100 },
+    { min: 1, max: textLimit(limits, 100) },
   );
 }
 
-function validatePrivacyCert(value: unknown): ValidationIssue[] {
+function validatePrivacyCert(value: unknown, asked: TextLimits): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   if (!isRecord(value)) {
     addIssue(issues, [], 'Expected object');
     return issues;
   }
+  // Proof groups came with the limits, and every kit reads them with the limits.
+  const limits = value.documentType === PROOF_GROUP_DOCUMENT_TYPE ? 'issuing' : asked;
 
   validateStrictKeys(
     value,
@@ -230,15 +240,15 @@ function validatePrivacyCert(value: unknown): ValidationIssue[] {
   );
 
   if (value.v !== 1) addIssue(issues, ['v'], 'Expected literal 1');
-  validateString(value.schema, issues, ['schema'], { min: 1, max: 200 });
-  validateOptionalString(value.documentType, issues, ['documentType'], { min: 1, max: 200 });
+  validateString(value.schema, issues, ['schema'], { min: 1, max: textLimit(limits, 200) });
+  validateOptionalString(value.documentType, issues, ['documentType'], { min: 1, max: textLimit(limits, 200) });
   if (value.hashAlgorithm !== 'SHA-256') {
     addIssue(issues, ['hashAlgorithm'], 'Expected SHA-256');
   }
   if (typeof value.chainId !== 'number' || !Number.isInteger(value.chainId) || value.chainId <= 0) {
     addIssue(issues, ['chainId'], 'Expected positive integer');
   }
-  validateOptionalString(value.chainName, issues, ['chainName'], { min: 1, max: 100 });
+  validateOptionalString(value.chainName, issues, ['chainName'], { min: 1, max: textLimit(limits, 100) });
   validateString(value.contractAddress, issues, ['contractAddress'], {
     min: 42,
     max: 42,
@@ -246,14 +256,14 @@ function validatePrivacyCert(value: unknown): ValidationIssue[] {
   });
   validateString(value.issuerOrganizationName, issues, ['issuerOrganizationName'], {
     min: 1,
-    max: 200,
+    max: textLimit(limits, 200),
   });
   validateString(value.issuerWallet, issues, ['issuerWallet'], {
     min: 42,
     max: 42,
     pattern: EVM_ADDRESS_RE,
   });
-  validateOrganizationProfile(value.organizationProfile, issues);
+  validateOrganizationProfile(value.organizationProfile, issues, limits);
   validateString(value.organizationProfileHash, issues, ['organizationProfileHash'], {
     min: 66,
     max: 66,
@@ -264,8 +274,8 @@ function validatePrivacyCert(value: unknown): ValidationIssue[] {
     max: 42,
     pattern: EVM_ADDRESS_RE,
   });
-  validateString(value.recipientName, issues, ['recipientName'], { min: 1, max: 200 });
-  validateString(value.courseName, issues, ['courseName'], { min: 1, max: 200 });
+  validateString(value.recipientName, issues, ['recipientName'], { min: 1, max: textLimit(limits, 200) });
+  validateString(value.courseName, issues, ['courseName'], { min: 1, max: textLimit(limits, 200) });
   validateString(value.issueDate, issues, ['issueDate'], {
     min: 10,
     max: 10,
@@ -278,28 +288,36 @@ function validatePrivacyCert(value: unknown): ValidationIssue[] {
       pattern: ISO_DATE_RE,
     });
   }
-  validateString(value.certificateNumber, issues, ['certificateNumber'], { min: 1, max: 255 });
-  validateMetadata(value.metadata, issues);
-  validateOptionalNullableString(value.issuerUserId, issues, ['issuerUserId'], { max: 200 });
+  validateString(value.certificateNumber, issues, ['certificateNumber'], { min: 1, max: textLimit(limits, 255) });
+  validateMetadata(value.metadata, issues, limits);
+  validateOptionalNullableString(value.issuerUserId, issues, ['issuerUserId'], { max: textLimit(limits, 200) });
   validateOptionalNullableString(value.issuerOrganizationId, issues, ['issuerOrganizationId'], {
-    max: 200,
+    max: textLimit(limits, 200),
   });
 
   return issues;
 }
 
-export const PrivacyCertSchema = {
-  safeParse(value: unknown): SafeParseResult {
-    const issues = validatePrivacyCert(value);
-    if (issues.length > 0) {
-      return { success: false, error: new PrivacyCertValidationError(issues) };
-    }
-    return { success: true, data: value as PrivacyCert };
-  },
+function schemaFor(limits: TextLimits) {
+  return {
+    safeParse(value: unknown): SafeParseResult {
+      const issues = validatePrivacyCert(value, limits);
+      if (issues.length > 0) {
+        return { success: false, error: new PrivacyCertValidationError(issues) };
+      }
+      return { success: true, data: value as PrivacyCert };
+    },
 
-  parse(value: unknown): PrivacyCert {
-    const parsed = this.safeParse(value);
-    if (!parsed.success) throw parsed.error;
-    return parsed.data;
-  },
-};
+    parse(value: unknown): PrivacyCert {
+      const parsed = this.safeParse(value);
+      if (!parsed.success) throw parsed.error;
+      return parsed.data;
+    },
+  };
+}
+
+/** Reads a proof already sealed, by this site or by any published kit. */
+export const PrivacyCertSchema = schemaFor('reading');
+
+/** Checks the content of a proof about to be sealed. */
+export const NewPrivacyCertSchema = schemaFor('issuing');
