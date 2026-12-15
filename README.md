@@ -28,7 +28,7 @@ Compare the SHA-256 digest with a **trusted** copy of [SHA256SUMS](SHA256SUMS).
 For this version the expected digest is
 
 ```text
-7f98c46975e1e298aa9a637e101e393a374a3d3cce98c44d7e8879f8f139a7e1
+6868639eea39e9062d8875c234148722b26aa27abba4ba9b1382e27b375fe99c
 ```
 
 Run `shasum -a 256 -c SHA256SUMS` on macOS, `sha256sum -c SHA256SUMS` on

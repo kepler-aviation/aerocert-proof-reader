@@ -65,6 +65,20 @@ function Results({ proof, reset }: { proof: Proof; reset: () => void }) {
     } catch { setError(true); }
     finally { setBusy(false); }
   }
+  const sourcesCheck = proof.supported && <fieldset disabled={busy}>
+    <legend>{reading ? 'Check with other sources' : 'Check for a withdrawal or expiry'}</legend>
+    {!reading && <p>The selected sources receive a code identifying the proof and public record details. Your PDF stays on this device.</p>}
+    <details ref={sourcesPanel}><summary>Choose sources ({selected.length + Number(!!custom.trim())})</summary>
+      {options.map(url => <label key={url} className="choice">
+        <input type="checkbox" checked={selected.includes(url)}
+          onChange={e => setSelected(e.target.checked ? [...selected, url] : selected.filter(item => item !== url))} />{sourceName(url)}
+      </label>)}
+      <label>Add another source<input type="url" maxLength={1024} autoComplete="off" placeholder="https://" value={custom} onChange={e => setCustom(e.target.value)} /></label>
+      <p>An added source cannot replace the two suggested sources needed to confirm the result.</p>
+    </details>
+    <button disabled={!selected.length && !custom.trim()} onClick={check}>{reading ? 'Check again' : 'Check current status'}</button>
+    {error && <p role="alert">Enter a public address starting with https:// or use the suggested sources.</p>}
+  </fieldset>;
   return <>
     <div className="top"><h1>Proof reader</h1><button className="quiet" onClick={() => { request.current?.abort(); reset(); }}>Open another</button></div>
     <section className={caution ? 'alert' : accepted ? 'good' : 'neutral'}>
@@ -81,6 +95,7 @@ function Results({ proof, reset }: { proof: Proof; reset: () => void }) {
           <strong>Not an official certificate</strong> · Issued from a trial space. AeroCert has not verified the company name.
         </p>}
       </div>
+      {!reading && sourcesCheck}
       {caution ? advice && <p className="instruction">{advice}</p>
         : <p className="instruction">Accept the document only if it shows exactly these details.</p>}
       <p>The reader checks what was certified. It cannot verify how the PDF looks.</p>
@@ -98,20 +113,7 @@ function Results({ proof, reset }: { proof: Proof; reset: () => void }) {
           </p>)}
         </details>
       </div>}
-      {proof.supported && <fieldset disabled={busy}>
-        <legend>{reading ? 'Check with other sources' : 'Check for a withdrawal or expiry'}</legend>
-        {!reading && <p>The selected sources receive a code identifying the proof and public record details. Your PDF stays on this device.</p>}
-        <details ref={sourcesPanel}><summary>Choose sources ({selected.length + Number(!!custom.trim())})</summary>
-          {options.map(url => <label key={url} className="choice">
-            <input type="checkbox" checked={selected.includes(url)}
-              onChange={e => setSelected(e.target.checked ? [...selected, url] : selected.filter(item => item !== url))} />{sourceName(url)}
-          </label>)}
-          <label>Add another source<input type="url" maxLength={1024} autoComplete="off" placeholder="https://" value={custom} onChange={e => setCustom(e.target.value)} /></label>
-          <p>An added source cannot replace the two suggested sources needed to confirm the result.</p>
-        </details>
-        <button disabled={!selected.length && !custom.trim()} onClick={check}>{reading ? 'Check again' : 'Check current status'}</button>
-        {error && <p role="alert">Enter a public address starting with https:// or use the suggested sources.</p>}
-      </fieldset>}
+      {reading && sourcesCheck}
     </section>
     <section>
       <h2>Issuer check</h2>
