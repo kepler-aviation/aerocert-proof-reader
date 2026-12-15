@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RegistryList } from '../pages/public/content/RegistryList';
 import { PUBLIC_VERIFY_RPC_URLS } from '../services/blockchainVerify';
 import { FUJI_CHAIN_ID, TEST_NETWORK_NOTICE } from '../lib/blockchainNetwork';
+import { isProofGroupShortLink } from '../lib/proofGroup';
 import { proofFacts } from './facts';
 import { formatDisplayDate } from '../lib/displayDate';
 import { checkNetwork, type Reading } from './gateways';
@@ -140,6 +141,11 @@ export function Reader() {
   const picker = useRef<HTMLInputElement>(null);
   async function open(file?: File) {
     if (busy) return;
+    if (!file && isProofGroupShortLink(link.trim())) {
+      setLink('');
+      setError('This QR code needs the original site to load the proof. To check without AeroCert, choose the proof PDF or paste the full link with #p=. You can ask the issuer for either one.');
+      return;
+    }
     setError('');
     setBusy(true);
     try {
