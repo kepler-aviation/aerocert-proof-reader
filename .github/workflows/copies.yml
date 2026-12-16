@@ -1,0 +1,43 @@
+name: Save sealed copies
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Also replace the copies that changed and remove those no longer listed"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency: copies
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - run: node --test scripts/collect-copies.test.mjs
+      - run: node scripts/collect-copies.mjs ${{ inputs.apply && '--apply' || '' }}
+      - name: Publish the new copies
+        run: |
+          git add copies
+          git diff --cached --quiet && exit 0
+          git config user.name "AeroCert"
+          git config user.email "support@aerocert.co"
+          git commit -m "Save the sealed copies of new proofs"
+          git push
+      # GitHub stops the schedule of a repository without commits for 60 days.
+      - name: Keep the daily run active
+        run: gh workflow enable copies.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

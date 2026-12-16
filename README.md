@@ -7,20 +7,22 @@ is unavailable. You need no account, browser extension or AeroCert server.
 ## Open a proof
 
 1. Download the HTML file and open it in a current browser with JavaScript enabled.
-2. Drop the original proof PDF into the reader, or paste the **full link**
-   including everything after `#p=` and choose **Read link**.
+2. Drop the original proof PDF into the reader, or a photo or scan of its QR
+   code. You can also paste the link of the QR code, or the **self-contained link**
+   including everything after `#p=`, and choose **Read link**.
 3. Compare the details in the reader with the document. The reader uses the
-   attached proof data or a full link from the PDF. It cannot certify how
+   attached proof data or a self-contained link from the PDF. It cannot certify how
    the page looks.
 4. Connect to the internet and choose **Check current status** to check the
    public records for the issuer, expiry and revocation. Until then, the
    current status is unknown.
 
-A short QR link (`/q/…#k=…`) needs a separate encrypted copy from the original
-site. It cannot recover the proof by itself. If that site is gone, use the
-proof PDF or copy the full link from the technical page or annex. Ask the
+A printed QR code (`/q/…#k=…`) holds a code and a key, not the proof itself.
+The reader looks for the matching encrypted copy in [copies](copies), then
+opens it on your device with the key. If no copy was saved for this proof, use
+the proof PDF or copy the self-contained link from the technical page or annex. Ask the
 issuer or holder for either one if you only have a scan or a short link.
-Keep full links private. Anyone with one can read the proof.
+Keep these links private. Anyone with one can read the proof.
 
 ## Check your copy
 
@@ -28,7 +30,7 @@ Compare the SHA-256 digest with a **trusted** copy of [SHA256SUMS](SHA256SUMS).
 For this version the expected digest is
 
 ```text
-d19f1097b5ea8f622c9db428bb0a825c25d8d0e18a5ae7b2d4a93e32baf88777
+3238e07935d036b4cb87fdea6d245326378f2ee285890ed7a3d4416ebe6de8c6
 ```
 
 Run `shasum -a 256 -c SHA256SUMS` on macOS, `sha256sum -c SHA256SUMS` on
@@ -67,10 +69,26 @@ application server is required. A link to that page followed by `#p=` and the
 proof content opens the proof directly. When sharing copies, include the license
 and notices below.
 
+## Encrypted copies
+
+The [copies](copies) folder holds the encrypted copies of the proofs whose
+issuers have them archived here. Each file is named by the SHA-256 digest of
+the code in its QR link. It names neither the issuer nor the person, and it
+opens only with the key in the link. The reader first asks GitHub, then the
+jsDelivr mirror of this repository.
+
+A daily job adds the copies of new proofs from the list published by AeroCert.
+It never replaces or removes a saved copy by itself. If AeroCert stops, the
+saved copies stay readable. Clone or fork this repository to keep your own set.
+To use it, change `COPY_SOURCES` in
+[shortLink.ts](aerocert-frontend/src/reader/shortLink.ts) and build the reader.
+
 ## Public records and privacy
 
-Opening a file or pasting a link works locally. The reader does not send
-the PDF or full link to a server. A status check sends the proof fingerprint
+Opening a file or pasting a self-contained link works locally. The reader does not send
+the PDF, the photo, the link or its key to a server. For a QR link, it requests
+a file named by the digest of the code, so the hosts above see that digest and
+your network address. A status check sends the proof fingerprint
 and public lookup details to selected network providers. These providers
 also see your network address.
 

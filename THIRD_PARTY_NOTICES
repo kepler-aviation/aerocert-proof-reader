@@ -200,6 +200,11 @@ Copyright 2024 Mozilla Foundation
 The PDF.js library and worker are bundled and minified.
 See LICENSE for the complete Apache License, Version 2.0.
 
+jsqr 1.4.0 (Apache-2.0)
+-----------------------
+The jsQR library is bundled and minified.
+See LICENSE for the complete Apache License, Version 2.0.
+
 lucide-react 0.503.0 (ISC)
 --------------------------
 ISC License

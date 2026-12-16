@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { RegistryList } from '../pages/public/content/RegistryList';
 import { PUBLIC_VERIFY_RPC_URLS } from '../services/blockchainVerify';
 import { FUJI_CHAIN_ID, TEST_NETWORK_NOTICE } from '../lib/blockchainNetwork';
-import { isProofGroupShortLink } from '../lib/proofGroup';
 import { proofFacts } from './facts';
 import { formatDisplayDate } from '../lib/displayDate';
 import { checkNetwork, type Reading } from './gateways';
 import { extractPdf, MissingProofData } from './pdf';
+import { NoCode, readPhoto } from './photo';
 import { LINK_LIMIT, readLink, readProof, type Proof } from './proof';
+import { MissingCopy, parseShortLink, readShortLink, UnreachableCopies, WrongKey } from './shortLink';
 import { AlertTriangle, CheckCircle, HelpCircle } from 'lucide-react';
 import { nextStep, statusOf } from './status';
 
@@ -88,7 +89,7 @@ function Results({ proof, reset }: { proof: Proof; reset: () => void }) {
         {withdrawal && status !== 'Revoked' && <p className="warning">A source reports that this proof was revoked. Do not accept it.</p>}
         {withdrawnAt && Number.isFinite(withdrawnAt.getTime()) && <p>Withdrawal reported on {formatDisplayDate(withdrawnAt.toISOString().slice(0, 10))}.</p>}
         {reading?.conflict && verdict?.status === 'revoked' && <p>The sources agree on the withdrawal but disagree on further details.</p>}
-        {group && <p>This check covers the list only. Ask for each proof and open its PDF or full link here, one at a time.</p>}
+        {group && <p>This check covers the list only. Ask for each proof and open its PDF or self-contained link here, one at a time.</p>}
         {proof.group === 'invalid' && <p>The list cannot be read. No individual proof has been checked.</p>}
         {p.chainId === FUJI_CHAIN_ID && <p>{TEST_NETWORK_NOTICE}</p>}
         {verdict && 'origin' in verdict && verdict.origin === 'trial' && <p>
@@ -136,6 +137,33 @@ function Results({ proof, reset }: { proof: Proof; reset: () => void }) {
   </>;
 }
 
+/** A QR link needs its sealed copy, a self-contained link carries the whole proof. */
+async function readAnyLink(text: string) {
+  const short = parseShortLink(text);
+  return readProof(short ? await readShortLink(short) : readLink(text));
+}
+
+async function readPdf(file: File) {
+  let data;
+  try { data = await extractPdf(file); }
+  catch (reason) {
+    if (!(reason instanceof MissingProofData) || !reason.scannedLink) throw reason;
+    return readAnyLink(reason.scannedLink);
+  }
+  return readProof(data);
+}
+
+const isPhoto = (file: File) => file.type.startsWith('image/');
+
+const isLinkProblem = (reason: unknown) => [MissingCopy, UnreachableCopies, WrongKey].some(kind => reason instanceof kind);
+
+function linkProblem(reason: unknown) {
+  if (reason instanceof MissingCopy) return 'There is no saved copy of this proof outside AeroCert. This does not mean the document is false. Open the original PDF here, or paste the self-contained link if the last pages print one. Without one of them, this sheet alone cannot be checked.';
+  if (reason instanceof UnreachableCopies) return 'The saved copies cannot be reached. Check your connection and try again, or open the proof PDF here.';
+  if (reason instanceof WrongKey) return 'This QR link does not open the saved copy. A character may be missing or changed. Scan the code again.';
+  return 'Cannot read this link. Copy all of it, including the part after #, or open the proof PDF here.';
+}
+
 export function Reader() {
   const [input, setInput] = useState<Proof>();
   const [busy, setBusy] = useState(false);
@@ -143,12 +171,14 @@ export function Reader() {
   const [link, setLink] = useState('');
   const picker = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (!window.location.hash.startsWith('#p=')) return;
+    if (!/^#[pk]=/.test(window.location.hash)) return;
     let active = true;
     setBusy(true);
-    void Promise.resolve().then(() => readProof(readLink(window.location.href)))
+    // A copy opened from a folder has no web address: only the part after # matters for a self-contained link.
+    const { hash, href } = window.location;
+    void Promise.resolve().then(() => readAnyLink(hash.startsWith('#p=') ? 'https://reader.invalid/' + hash : href))
       .then(proof => { if (active) setInput(proof); })
-      .catch(() => { if (active) setError('Cannot read this proof. Ask the issuer for the full link or PDF.'); })
+      .catch(reason => { if (active) setError(linkProblem(reason)); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, []);
@@ -160,47 +190,47 @@ export function Reader() {
 
   async function open(file?: File) {
     if (busy) return;
-    if (!file && isProofGroupShortLink(link.trim())) {
-      setLink('');
-      setError('This QR code needs the original site to load the proof. To check without AeroCert, choose the proof PDF or paste the full link with #p=. You can ask the issuer for either one.');
-      return;
-    }
     setError('');
     setBusy(true);
+    const photo = Boolean(file && isPhoto(file));
     try {
-      setInput(await readProof(file ? await extractPdf(file) : readLink(link)));
+      setInput(file && !photo ? await readPdf(file) : await readAnyLink(file ? await readPhoto(file) : link));
       setLink('');
     } catch (reason) {
       if (reason instanceof MissingProofData) {
-        setError('This may be an original PDF. This copy has no readable attachment or full link. Paste the full proof link or ask the issuer for the proof file.');
-      } else setError(file ? 'Cannot read this file. Choose the original PDF you received (up to 12 MB). A scan or screenshot cannot be checked.'
-        : 'Cannot read this proof. Copy the full link including everything after #p=. If you only have a short link, ask the holder for the original PDF.');
+        setError('No proof data and no QR code found in this PDF. Open the original file you received, or take a photo of the QR code. This does not mean the document is false.');
+      } else if (reason instanceof NoCode) {
+        setError('No QR code found in this photo. Take it again from closer, flat and in good light.');
+      } else if (file && !photo && !isLinkProblem(reason)) {
+        setError('Cannot read this file. Choose the original PDF you received (up to 12 MB), or a photo of its QR code.');
+      } else setError(linkProblem(reason));
     } finally { setBusy(false); }
   }
   return <>
     <header>AeroCert <span>Independent verification</span></header>
     {input ? <Results proof={input} reset={reset} /> : <>
       <h1>Proof reader</h1>
-      <p>Choose your PDF or paste the full link to see what was certified. You can then check the current status online.</p>
+      <p>Open the proof PDF, a photo of its QR code, or its link. You can then check the current status online.</p>
       <section>
         <label className="drop" onDragOver={e => e.preventDefault()} onDrop={e => {
           e.preventDefault();
           if (e.dataTransfer.files.length === 1) void open(e.dataTransfer.files[0]);
-          else setError('Drop one PDF at a time.');
+          else setError('Drop one file at a time.');
         }}>
-          <strong>Choose your PDF<span className="drag-copy"> or drop it here</span></strong>
-          <span>Choose PDF</span>
-          <input ref={picker} type="file" accept="application/pdf,.pdf" disabled={busy} onChange={e => {
+          <strong>Choose the PDF, or a photo of the QR code<span className="drag-copy">, or drop it here</span></strong>
+          <span>Choose a file</span>
+          <input ref={picker} type="file" accept="application/pdf,.pdf,image/*" disabled={busy} onChange={e => {
             const file = e.target.files?.[0];
             e.target.value = '';
             if (file) void open(file);
           }} />
         </label>
-        <label>Or paste the full proof link
-          <textarea rows={3} autoComplete="off" spellCheck={false} maxLength={LINK_LIMIT} value={link} placeholder="…/verify#p=" onChange={e => setLink(e.target.value)} />
+        <label>Or paste a link of the proof: the short one of the QR code, or the self-contained one
+          <textarea rows={3} autoComplete="off" spellCheck={false} maxLength={LINK_LIMIT} value={link} placeholder="https://…" onChange={e => setLink(e.target.value)} />
         </label>
         <button disabled={busy || !link.trim()} onClick={() => open()}>Read link</button>
-        {busy && <p role="status">Reading locally…</p>}
+        <p>Your file and the key in the link stay on this device. A photo of the QR code is enough if the issuer had this proof archived: the reader fetches an encrypted copy that only this key opens.</p>
+        {busy && <p role="status">Reading…</p>}
         {error && <p role="alert">{error}</p>}
       </section>
     </>}

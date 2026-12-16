@@ -1,6 +1,6 @@
 import { getTemplateById } from '../lib/aviationTemplates';
 import { formatDisplayDate } from '../lib/displayDate';
-import { proofFieldLabel } from '../lib/fieldLabels';
+import { fieldKeyInWords, proofFieldLabel } from '../lib/fieldLabels';
 import { isValidCalendarDate } from '../lib/calendarDate';
 import { ISSUED_BY_KEY, readIssuedBy } from '../lib/issuedBy';
 import { isMarkedReserved, type RecordedAt } from '../lib/reservedEntries';
@@ -12,6 +12,8 @@ function display(value: Proof['display']['metadata'][string]): string {
   if (Array.isArray(value)) return value.map(display).join('\n');
   return String(value);
 }
+
+const inWords = (key: string) => fieldKeyInWords(key) || key;
 
 function summaryDate(value: string) {
   return isValidCalendarDate(value) ? formatDisplayDate(value) : value;
@@ -42,8 +44,8 @@ export function proofFacts({ payload: p, group, display: { metadata } }: Proof, 
     if (!Object.prototype.hasOwnProperty.call(p.metadata, key) || isMarkedReserved(p.metadata, key, recordedAt)) continue;
     const label = proofFieldLabel(key, {
       documentType: p.documentType, given, sealed, recordedAt,
-      earlier: field => given.get(field) ?? labels[field] ?? field,
-      fallback: field => field,
+      earlier: field => given.get(field) ?? labels[field] ?? inWords(field),
+      fallback: inWords,
     });
     fields.push({ label, value: display(metadata[key]) });
   }

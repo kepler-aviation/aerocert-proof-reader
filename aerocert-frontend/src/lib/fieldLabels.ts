@@ -23,7 +23,7 @@ export interface FieldLabelSource {
   recordedAt: RecordedAt;
   /** How this screen labelled fields before the switch-over: proofs recorded before it keep their look. */
   earlier: (key: string) => string;
-  /** A reader comparing exact text keeps an unlabelled field's original key. */
+  /** What to write when neither the proof nor its template names the field. */
   fallback?: (key: string) => string;
 }
 

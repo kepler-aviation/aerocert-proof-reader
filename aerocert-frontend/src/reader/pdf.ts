@@ -1,8 +1,14 @@
+import { readScan } from './photo';
 import { readLink } from './proof';
 import { getDocument, PDFWorker } from 'pdfjs-dist';
 import { VERIFY_PAYLOAD_MAX_DECODED_BYTES } from '../lib/proofInput';
 
-export class MissingProofData extends Error {}
+/** The PDF carries no proof data. A scan may still show the QR code, whose link is given here. */
+export class MissingProofData extends Error {
+  constructor(readonly scannedLink: string | null = null) { super('No usable full link or attachment'); }
+}
+
+const SCANNED_PAGES = 6;
 
 declare const PDF_WORKER_SOURCE: string;
 
@@ -77,7 +83,13 @@ export async function readSheet(data: ArrayBuffer, worker?: PDFWorker): Promise<
       : inlineLink(words);
     if (!link.includes('#p=')) link = unlabelledLink(words);
     try { return readLink(link); }
-    catch { throw new MissingProofData('No usable full link or attachment'); }
+    catch {
+      for (let page = 1; page <= Math.min(doc.numPages, SCANNED_PAGES); page++) {
+        const found = await readScan(await doc.getPage(page)).catch(() => null);
+        if (found) throw new MissingProofData(found);
+      }
+      throw new MissingProofData();
+    }
   } finally { await task.destroy(); }
 }
 

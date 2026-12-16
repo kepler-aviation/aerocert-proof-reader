@@ -36,7 +36,7 @@ export function nextStep(status: string) {
     case 'Unconfirmed · another source needed': return 'Choose at least two of the suggested sources and check again before accepting this proof.';
     case 'Revoked': return 'Do not accept this proof. Ignore any status printed on the PDF.';
     case 'Expired': return 'The end date has passed. Ask for a current proof.';
-    case 'No matching record': return 'Do not accept this proof. Ask the issuer for the original document.';
+    case 'No matching record': return 'Do not accept this proof: no public record matches its content. If you can, ask the issuer for the original document.';
     case 'Issuer no longer active': return 'The issuer or its signing key is inactive. Ask the issuer for a current proof.';
     case 'Issuer does not match': return 'Do not accept this proof. Contact the issuer directly.';
     case 'Trial proof': return 'This is a trial. Ask for an official proof.';
